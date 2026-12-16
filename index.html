@@ -604,7 +604,7 @@
   <div class="card">
     <label style="margin-top:0;">Pilih Sumber Bahan OCR (Otomatis Urut Nama File):</label>
     <input type="file" id="inputGambar" accept="image/*" multiple style="display:none;" onchange="tambahFile(this.files)" />
-    <input type="file" id="inputFile" accept=".png,.jpg,.jpeg,.webp,application/octet-stream" multiple style="display:none;" onchange="tambahFile(this.files)" />
+    <input type="file" id="inputFile" accept="*/*" multiple style="display:none;" onchange="tambahFile(this.files)" />
     <input type="file" id="inputZip" accept=".zip,application/zip,application/x-zip-compressed" multiple style="display:none;" onchange="tambahFile(this.files)" />
 
     <div class="upload-grid">
@@ -616,7 +616,7 @@
       <div class="upload-box" onclick="document.getElementById('inputFile').click()">
         <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
         <span class="box-title">File</span>
-        <span class="box-sub">Langsung File</span>
+        <span class="box-sub">File Manager</span>
       </div>
       <div class="upload-box" onclick="document.getElementById('inputZip').click()">
         <svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-4 10h2v-2h-2v-2h2v-2h-2V8h-2v2h2v2h-2v2h2v2z"/></svg>
