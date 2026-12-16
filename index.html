@@ -148,7 +148,6 @@
     color: var(--accent);
   }
 
-  /* Keterangan Simbol */
   .legend-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -179,7 +178,6 @@
     font-size: 13px;
   }
 
-  /* Upload Grid 3 Kotak */
   .upload-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -226,7 +224,6 @@
     line-height: 1.25;
   }
 
-  /* Status Pills */
   .status-pills-wrap {
     display: flex;
     flex-wrap: wrap;
@@ -494,7 +491,6 @@
     font-size: 13px;
   }
 
-  /* Grid Pilihan Warna Utama di Modal Tema (persis seperti screenshot) */
   .color-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -557,7 +553,6 @@
     cursor: pointer;
   }
 
-  /* Grid Pilihan Latar Belakang (Abu Gelap, Hitam Pekat, Terang) */
   .bg-mode-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -737,7 +732,7 @@
   </footer>
 </div>
 
-<!-- MODAL POPUP TEMA (PERSIS SEPERTI SCREENSHOT) -->
+<!-- MODAL POPUP TEMA -->
 <div class="modal-overlay" id="modalTheme">
   <div class="modal-card">
     <div class="modal-header">
@@ -795,15 +790,16 @@
     </div>
 
     <div class="form-group">
-      <label for="apiKeyInput">Gemini API Key</label>
-      <input type="password" id="apiKeyInput" class="form-control" placeholder="Masukkan AIzaSy... atau API Key kamu">
+      <label for="apiKeyInput">Gemini API Key (AIzaSy... atau AQ.)</label>
+      <input type="password" id="apiKeyInput" class="form-control" placeholder="Masukkan AQ. atau AIzaSy... API Key kamu">
     </div>
 
     <div class="form-group">
-      <label for="modelSelect">Model Gemini</label>
+      <label for="modelSelect">Model Gemini (Default: 3.5 Flash)</label>
       <select id="modelSelect" class="form-control">
-        <option value="gemini-2.5-flash">gemini-2.5-flash (Cepat &amp; Akurat)</option>
+        <option value="gemini-3.5-flash" selected>gemini-3.5-flash (Default - Cocok AQ.)</option>
         <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
         <option value="gemini-2.5-pro">gemini-2.5-pro</option>
       </select>
     </div>
@@ -951,7 +947,6 @@
   pillSequence.addEventListener('click', () => openModal(modalSettings));
   pillApiKeyStatus.addEventListener('click', () => openModal(modalSettings));
 
-  // Helper bikin warna latar lembut saat mode Terang aktif
   function hexToTintBg(hex) {
     const clean = hex.replace('#', '');
     if (clean.length !== 6) return '#eff6ff';
@@ -964,7 +959,6 @@
     return `rgb(${mixR}, ${mixG}, ${mixB})`;
   }
 
-  // Sistem Tema (Default: Terang + Biru Cerah #38bdf8)
   function applyTheme(accentHex, bgMode) {
     const color = accentHex || '#38bdf8';
     const mode = bgMode || 'terang';
@@ -977,7 +971,6 @@
     } else if (mode === 'hitam-pekat') {
       document.body.classList.add('bg-hitam-pekat');
     } else {
-      // Mode Terang: sesuaikan warna latar lembut mengikuti warna aksen
       const matchedChip = Array.from(document.querySelectorAll('.color-chip'))
         .find(c => c.dataset.accent.toLowerCase() === color.toLowerCase());
       const lightBg = matchedChip ? matchedChip.dataset.lightbg : hexToTintBg(color);
@@ -1022,7 +1015,6 @@
     });
   });
 
-  // Sinkronisasi SFX
   function syncSfxState(enabled) {
     quickSfxToggle.checked = enabled;
     settingSfxToggle.checked = enabled;
@@ -1051,11 +1043,11 @@
 
   function loadAllSettings() {
     apiKeyInput.value = localStorage.getItem('xuey_api_key') || '';
-    modelSelect.value = localStorage.getItem('xuey_model') || 'gemini-2.5-flash';
+    // Default model menggunakan gemini-3.5-flash agar kompatibel dengan key AQ.
+    modelSelect.value = localStorage.getItem('xuey_model_v2') || 'gemini-3.5-flash';
     comicTypeSelect.value = localStorage.getItem('xuey_comic_type') || 'Manhwa';
     labelTypeSelect.value = localStorage.getItem('xuey_label_type') || 'Panel';
 
-    // Default saat pertama dibuka: Biru Cerah (#38bdf8) + Terang
     const savedAcc = localStorage.getItem('xuey_accent_color_v4') || '#38bdf8';
     const savedBg = localStorage.getItem('xuey_bg_mode_v4') || 'terang';
     applyTheme(savedAcc, savedBg);
@@ -1067,7 +1059,7 @@
 
   btnSaveSettings.addEventListener('click', () => {
     localStorage.setItem('xuey_api_key', apiKeyInput.value.trim());
-    localStorage.setItem('xuey_model', modelSelect.value);
+    localStorage.setItem('xuey_model_v2', modelSelect.value);
     localStorage.setItem('xuey_comic_type', comicTypeSelect.value);
     localStorage.setItem('xuey_label_type', labelTypeSelect.value);
     updateStatusPills();
@@ -1266,12 +1258,19 @@ Jangan gabungkan dua balon berbeda menjadi satu baris. Jika tidak ada teks yang 
   }
 
   async function callGeminiOCR(apiKey, model, base64Jpeg, promptText) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const cleanKey = apiKey.trim();
+    const isAqKey = cleanKey.toUpperCase().startsWith('AQ.');
+    const baseUrl = isAqKey
+      ? 'https://aiplatform.googleapis.com/v1/publishers/google/models'
+      : 'https://generativelanguage.googleapis.com/v1beta/models';
+
+    const endpoint = `${baseUrl}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
     const body = {
       contents: [{
+        role: 'user',
         parts: [
           { text: promptText },
-          { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
+          { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } }
         ]
       }],
       generationConfig: {
