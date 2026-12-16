@@ -753,7 +753,7 @@
     </div>
 
     <input type="file" id="inputGambar" class="hidden-input" accept="image/*" multiple>
-    <input type="file" id="inputFile" class="hidden-input" accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,image/*" multiple>
+    <input type="file" id="inputFile" class="hidden-input" accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,application/octet-stream,*/*" multiple>
     <input type="file" id="inputZip" class="hidden-input" accept=".zip,application/zip,application/x-zip-compressed">
 
     <div class="pills-row">
@@ -1213,7 +1213,11 @@
     const picked = Array.from(e.target.files || [])
       .filter(f => /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name) || f.type.startsWith('image/'))
       .map(f => ({ name: f.name, blob: f }));
-    if (picked.length) addFiles(picked);
+    if (picked.length) {
+      addFiles(picked);
+    } else if (e.target.files && e.target.files.length > 0) {
+      showStatus('Pilih file berformat gambar (PNG, JPG, WEBP, dll).', 'error');
+    }
     e.target.value = '';
   });
 
@@ -1347,15 +1351,12 @@ ATURAN MUTLAK:
       .map(line => line.trim())
       .filter(line => line && line !== 'KOSONG' && line !== '(Tidak ada teks)')
       .map(line => {
-        // Ubah jika AI menulis "(teks)" tanpa prefix menjadi "()= teks"
         if (/^\([^()=]+\)$/.test(line)) {
           line = '()= ' + line.slice(1, -1).trim();
         }
-        // Ubah jika AI menulis "[teks]" tanpa prefix menjadi "[]= teks"
         if (/^\[[^\[\]=]+\]$/.test(line)) {
           line = '[]= ' + line.slice(1, -1).trim();
         }
-        // Pastikan format "prefix= teks" rapi tanpa kurung siku/biasa pembungkus tambahan
         line = line.replace(/^(\(\)=|\[\]=|\/\/=|"=)\s*\[(.*)\]$/, '$1 $2');
         line = line.replace(/^(\(\)=|\[\]=|\/\/=|"=)\s*\((.*)\)$/, '$1 $2');
         line = line.replace(/^(\(\)=|\[\]=|\/\/=|"=)\s*(.+)$/, '$1 $2');
