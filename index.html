@@ -776,6 +776,7 @@
       <span class="pill" id="pillLabel">Urutan: Panel 01, 02...</span>
       <span class="pill" id="pillApi">API Key Belum Diisi</span>
       <span class="pill pill-toggle sfx-on" id="pillSfx">☑️ SFX (//:): Aktif</span>
+      <span class="pill" id="pillTextCase">Teks: Asli</span>
     </div>
 
     <div id="fileListSection" style="display:none;">
@@ -870,6 +871,16 @@
         </div>
         <input type="checkbox" id="checkSfx" checked>
       </label>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="selectTextCase">Format Huruf Hasil OCR</label>
+      <select class="form-select" id="selectTextCase">
+        <option value="original">Asli (Sesuai Gambar)</option>
+        <option value="lowercase">Huruf Kecil Semua (lowercase)</option>
+        <option value="uppercase">Huruf Besar Semua (UPPERCASE)</option>
+      </select>
+      <div class="form-hint">Ubah otomatis seluruh hasil teks OCR menjadi huruf kecil semua atau huruf besar semua (cocok untuk manhwa terjemahan Inggris).</div>
     </div>
 
     <div class="form-group">
@@ -978,6 +989,7 @@
     mode: localStorage.getItem('xueyzhu_mode') || 'Manhwa',
     sfx: savedSfx === null ? true : savedSfx === 'true',
     label: localStorage.getItem('xueyzhu_label') || 'Panel',
+    textCase: localStorage.getItem('xueyzhu_text_case') || 'original',
     model: initialModel,
     accent: localStorage.getItem('xueyzhu_accent_v3') || '#0ea5e9',
     bgMode: localStorage.getItem('xueyzhu_bg_v3') || 'light',
@@ -1050,6 +1062,12 @@
     const dir = state.mode === 'Manga' ? 'Kanan → Kiri' : 'Atas → Bawah';
     $('pillMode').textContent = `Mode: ${state.mode} (${dir})`;
     $('pillLabel').textContent = `Urutan: ${state.label} 01, 02...`;
+    const caseLabels = {
+      original: 'Teks: Asli',
+      lowercase: 'Teks: Kecil Semua',
+      uppercase: 'Teks: Besar Semua'
+    };
+    $('pillTextCase').textContent = caseLabels[state.textCase] || 'Teks: Asli';
     $('pillApi').textContent = state.apiKey.trim() ? 'API Key Tersimpan ✓' : 'API Key Belum Diisi';
     const pillSfx = $('pillSfx');
     const legendSfx = $('legendSfxItem');
@@ -1082,6 +1100,7 @@
     });
     $('checkSfx').checked = state.sfx;
     $('selectLabel').value = state.label;
+    $('selectTextCase').value = state.textCase;
     $('selectModel').value = state.model;
     openModal('modalSettings');
   }
@@ -1106,6 +1125,7 @@
     state.mode = draftMode;
     state.sfx = $('checkSfx').checked;
     state.label = $('selectLabel').value;
+    state.textCase = $('selectTextCase').value;
     state.model = $('selectModel').value;
     state.cachedWorkingModel = null;
 
@@ -1113,8 +1133,20 @@
     localStorage.setItem('xueyzhu_mode', state.mode);
     localStorage.setItem('xueyzhu_sfx_v3', String(state.sfx));
     localStorage.setItem('xueyzhu_label', state.label);
+    localStorage.setItem('xueyzhu_text_case', state.textCase);
     localStorage.setItem('xueyzhu_model', state.model);
 
+    if ($('resultText').value.trim()) {
+      const currentVal = $('resultText').value;
+      const updatedVal = currentVal.split('\n').map(line => {
+        const m = line.match(/^(\(\):|\[\]:|\/\/:|":)(\s*)(.*)$/);
+        if (!m) return line;
+        if (state.textCase === 'lowercase') return m[1] + m[2] + m[3].toLowerCase();
+        if (state.textCase === 'uppercase') return m[1] + m[2] + m[3].toUpperCase();
+        return line;
+      }).join('\n');
+      $('resultText').value = updatedVal;
+    }
     updatePills();
     closeModal('modalSettings');
     showStatus('Pengaturan berhasil disimpan!', 'success');
@@ -1389,6 +1421,14 @@ ATURAN MUTLAK:
         return line;
       })
       .filter(line => state.sfx || !line.startsWith('//:'))
+      .map(line => {
+        if (state.textCase === 'lowercase') {
+          return line.replace(/^(\(\):|\[\]:|\/\/:|":)(\s*)(.*)$/, (_, prefix, sp, txt) => prefix + sp + txt.toLowerCase());
+        } else if (state.textCase === 'uppercase') {
+          return line.replace(/^(\(\):|\[\]:|\/\/:|":)(\s*)(.*)$/, (_, prefix, sp, txt) => prefix + sp + txt.toUpperCase());
+        }
+        return line;
+      })
       .join('\n');
   }
 
