@@ -1443,7 +1443,7 @@ ATURAN MUTLAK:
 
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-  async function callGeminiOnce(modelName, base64Data, signal) {
+  async function callGeminiOnce(modelName, base64Data, outerSignal) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(state.apiKey.trim())}`;
     const bodyPayload = {
       contents: [{
@@ -1457,23 +1457,48 @@ ATURAN MUTLAK:
       }
     };
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal,
-      body: JSON.stringify(bodyPayload)
-    });
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
-      const err = new Error(msg);
-      err.status = res.status;
-      throw err;
+    // Timeout 25 detik per potongan agar tidak nge-stuck selamanya
+    const timeoutController = new AbortController();
+    let timedOut = false;
+    const onOuterAbort = () => timeoutController.abort();
+    if (outerSignal) {
+      if (outerSignal.aborted) throw new Error('Dibatalkan');
+      outerSignal.addEventListener('abort', onOuterAbort, { once: true });
     }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      timeoutController.abort();
+    }, 25000);
 
-    const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-    return cleanOcrOutput(text);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: timeoutController.signal,
+        body: JSON.stringify(bodyPayload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+
+      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      return cleanOcrOutput(text);
+    } catch (err) {
+      if (timedOut) {
+        const timeoutErr = new Error(`Koneksi ke ${modelName} terlalu lama (timeout 25 detik)`);
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+    }
   }
 
   async function processSingleSlice(base64Data, signal) {
@@ -1498,10 +1523,12 @@ ATURAN MUTLAK:
         } catch (err) {
           if (signal.aborted) throw new Error('Dibatalkan');
           lastError = err;
-          const isHighDemand = err.status === 503 || /high demand|overloaded|unavailable/i.test(err.message);
+          const isHighDemand = err.status === 503 || err.isTimeout || /high demand|overloaded|unavailable|timeout/i.test(err.message);
           const isRateLimit = err.status === 429 || /quota|rate|resource_exhausted/i.test(err.message);
           if (isHighDemand) {
-            $('lpDetailText').textContent = `Server ${modelName} sedang penuh, pindah otomatis ke model cadangan...`;
+            $('lpDetailText').textContent = err.isTimeout
+              ? `Model ${modelName} lemot/nyangkut, pindah otomatis ke model cadangan...`
+              : `Server ${modelName} sedang penuh, pindah otomatis ke model cadangan...`;
             await sleep(500);
             break;
           }
@@ -1525,12 +1552,14 @@ ATURAN MUTLAK:
     $('lpPhotoBadge').textContent = `${pNum}/${totalPhotos}`;
     $('lpPhotoBar').style.width = `${pPct}%`;
 
-    const currentSlice = Math.min(sliceDone + 1, totalSlices);
-    $('lpSliceLabel').textContent = `Potongan foto ini: ${sliceDone === totalSlices ? totalSlices : currentSlice} / ${totalSlices}`;
-    $('lpSliceBadge').textContent = `${sliceDone === totalSlices ? totalSlices : currentSlice}/${totalSlices}`;
+    const shownSlice = sliceDone >= totalSlices ? totalSlices : Math.min(sliceDone + 1, totalSlices);
+    $('lpSliceLabel').textContent = `Potongan selesai: ${sliceDone} / ${totalSlices}`;
+    $('lpSliceBadge').textContent = `${sliceDone}/${totalSlices}`;
     $('lpSliceBar').style.width = `${sPct}%`;
 
-    $('lpDetailText').textContent = `Memproses ${fileName} (Potongan ${sliceDone === totalSlices ? totalSlices : currentSlice}/${totalSlices})...`;
+    $('lpDetailText').textContent = sliceDone >= totalSlices
+      ? `Menyelesaikan ${fileName}...`
+      : `Memproses ${fileName} (Potongan ${shownSlice}/${totalSlices})...`;
   }
 
   $('btnProcess').addEventListener('click', async () => {
