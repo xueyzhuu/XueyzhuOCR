@@ -251,7 +251,7 @@
   }
 
   .file-list {
-    max-height: 165px;
+    max-height: 220px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -268,7 +268,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
 
   .file-name {
@@ -276,6 +276,35 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     flex: 1;
+  }
+
+  .file-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .move-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--accent);
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.2;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+
+  .move-btn:hover:not(:disabled) {
+    background: var(--accent-soft);
+  }
+
+  .move-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
 
   .remove-file {
@@ -286,6 +315,7 @@
     cursor: pointer;
     padding: 2px 5px;
     font-size: 13.5px;
+    margin-left: 2px;
   }
 
   .btn-primary {
@@ -969,6 +999,28 @@
   </div>
 </div>
 
+<!-- MODAL SIMPAN FILE .TXT -->
+<div class="modal-overlay" id="modalSaveTxt">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">💾 Simpan File .txt</div>
+      <button type="button" class="modal-close" id="closeSaveTxtX">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="inputTxtFilename">Nama File</label>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <input type="text" class="form-input" id="inputTxtFilename" placeholder="Hasil_OCR_Manhwa" autocomplete="off" spellcheck="false" style="flex:1;">
+        <span style="font-size:13.5px; font-weight:700; color:var(--text-muted); flex-shrink:0;">.txt</span>
+      </div>
+      <div class="form-hint">Edit nama file sesuai keinginan sebelum mengunduh. Ekstensi <strong>.txt</strong> akan ditambahkan otomatis.</div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1.2fr; gap:9px;">
+      <button type="button" class="btn-download" id="btnCancelSaveTxt" style="margin:0;">Batal</button>
+      <button type="button" class="btn-primary" id="btnConfirmSaveTxt" style="margin:0;">SIMPAN</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function() {
   try {
@@ -1226,19 +1278,75 @@
     section.style.display = 'block';
     $('fileCountText').textContent = `${state.files.length} file dipilih`;
     list.innerHTML = '';
+    const lastIdx = state.files.length - 1;
+
     state.files.forEach((item, idx) => {
       const row = document.createElement('div');
       row.className = 'file-item';
       row.innerHTML = `<span class="file-name">${idx + 1}. ${escapeHtml(item.name)}</span>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'file-actions';
+
+      const btnUp = document.createElement('button');
+      btnUp.type = 'button';
+      btnUp.className = 'move-btn';
+      btnUp.title = 'Naikkan urutan';
+      btnUp.textContent = '▲';
+      btnUp.disabled = idx === 0;
+      btnUp.onclick = () => {
+        if (idx > 0) {
+          const temp = state.files[idx - 1];
+          state.files[idx - 1] = state.files[idx];
+          state.files[idx] = temp;
+          renderFileList();
+        }
+      };
+
+      const btnDown = document.createElement('button');
+      btnDown.type = 'button';
+      btnDown.className = 'move-btn';
+      btnDown.title = 'Turunkan urutan';
+      btnDown.textContent = '▼';
+      btnDown.disabled = idx === lastIdx;
+      btnDown.onclick = () => {
+        if (idx < lastIdx) {
+          const temp = state.files[idx + 1];
+          state.files[idx + 1] = state.files[idx];
+          state.files[idx] = temp;
+          renderFileList();
+        }
+      };
+
+      const btnEnd = document.createElement('button');
+      btnEnd.type = 'button';
+      btnEnd.className = 'move-btn';
+      btnEnd.title = 'Pindahkan ke paling akhir';
+      btnEnd.textContent = 'Akhir';
+      btnEnd.disabled = idx === lastIdx;
+      btnEnd.onclick = () => {
+        if (idx < lastIdx) {
+          const [moved] = state.files.splice(idx, 1);
+          state.files.push(moved);
+          renderFileList();
+        }
+      };
+
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'remove-file';
+      del.title = 'Hapus file';
       del.textContent = '✕';
       del.onclick = () => {
         state.files.splice(idx, 1);
         renderFileList();
       };
-      row.appendChild(del);
+
+      actions.appendChild(btnUp);
+      actions.appendChild(btnDown);
+      actions.appendChild(btnEnd);
+      actions.appendChild(del);
+      row.appendChild(actions);
       list.appendChild(row);
     });
   }
@@ -1675,18 +1783,91 @@ ATURAN MUTLAK:
     }
   });
 
-  $('btnDownload').addEventListener('click', () => {
-    const val = $('resultText').value;
-    if (!val.trim()) return;
+  function getDefaultTxtBaseName() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+    return `Hasil_OCR_${state.mode}_${stamp}`;
+  }
+
+  function downloadTxtWithName(val, rawName) {
+    let clean = (rawName || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
+    if (!clean) clean = getDefaultTxtBaseName();
+    if (!/\.txt$/i.test(clean)) clean += '.txt';
+
     const blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Hasil_OCR_${state.mode}.txt`;
+    a.download = clean;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  }
+
+  async function tryNativeSavePicker(val, suggestedName) {
+    if (typeof window.showSaveFilePicker !== 'function') return false;
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: suggestedName.endsWith('.txt') ? suggestedName : suggestedName + '.txt',
+        types: [{
+          description: 'Teks biasa (.txt)',
+          accept: { 'text/plain': ['.txt'] }
+        }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(val);
+      await writable.close();
+      return true;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return true; // user cancelled
+      return false;
+    }
+  }
+
+  $('btnDownload').addEventListener('click', async () => {
+    const val = $('resultText').value;
+    if (!val.trim()) return;
+
+    const defaultName = getDefaultTxtBaseName();
+    // Jika browser mendukung dialog simpan bawaan (seperti di screenshot), gunakan itu; jika tidak, buka modal edit nama file
+    if (typeof window.showSaveFilePicker === 'function') {
+      const handled = await tryNativeSavePicker(val, defaultName + '.txt');
+      if (handled) return;
+    }
+
+    $('inputTxtFilename').value = defaultName;
+    openModal('modalSaveTxt');
+    setTimeout(() => {
+      $('inputTxtFilename').focus();
+      $('inputTxtFilename').select();
+    }, 60);
+  });
+
+  $('closeSaveTxtX').addEventListener('click', () => closeModal('modalSaveTxt'));
+  $('btnCancelSaveTxt').addEventListener('click', () => closeModal('modalSaveTxt'));
+  $('modalSaveTxt').addEventListener('click', (e) => {
+    if (e.target === $('modalSaveTxt')) closeModal('modalSaveTxt');
+  });
+
+  $('btnConfirmSaveTxt').addEventListener('click', () => {
+    const val = $('resultText').value;
+    if (!val.trim()) {
+      closeModal('modalSaveTxt');
+      return;
+    }
+    const nameInput = $('inputTxtFilename').value.replace(/\.txt$/i, '');
+    downloadTxtWithName(val, nameInput);
+    closeModal('modalSaveTxt');
+    showStatus('File .txt sedang diunduh!', 'success');
+  });
+
+  $('inputTxtFilename').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('btnConfirmSaveTxt').click();
+    }
   });
 
   applyTheme();
