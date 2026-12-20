@@ -806,6 +806,7 @@
       <span class="pill" id="pillLabel">Urutan: Panel 01, 02...</span>
       <span class="pill" id="pillApi">API Key Belum Diisi</span>
       <span class="pill pill-toggle sfx-on" id="pillSfx">☑️ SFX (//:): Aktif</span>
+      <span class="pill" id="pillNumbered" style="display:none; color:var(--accent); border-color:var(--accent); background:var(--accent-soft);">🔢 Urutan Nomer: Aktif</span>
       <span class="pill" id="pillTextCase">Teks: Asli</span>
     </div>
 
@@ -909,6 +910,13 @@
           <span style="font-size:11.5px; color:var(--text-muted); line-height:1.35; display:block;">Centang untuk menyertakan efek suara (//:). Matikan jika hanya ingin bubble ():, []:, dan teks luar ":.</span>
         </div>
         <input type="checkbox" id="checkSfx" checked>
+      </label>
+      <label class="sfx-box" for="checkNumbered" id="numberedOptionWrap" style="display:none; margin-top:8px;">
+        <div>
+          <strong style="font-size:13px; display:block; margin-bottom:2px;">Aktifkan OCR Urutan Nomer</strong>
+          <span style="font-size:11.5px; color:var(--text-muted); line-height:1.35; display:block;">Hasil OCR tanpa simbol ():, []:, ": dan otomatis bernomor (1. ... , 2. ... , 3. ...).</span>
+        </div>
+        <input type="checkbox" id="checkNumbered">
       </label>
     </div>
 
@@ -1040,6 +1048,7 @@
   ];
 
   const savedSfx = localStorage.getItem('xueyzhu_sfx_v3');
+  const savedNumbered = localStorage.getItem('xueyzhu_numbered_v1');
   let initialModel = localStorage.getItem('xueyzhu_model') || 'gemini-3.5-flash-lite';
   if (!VALID_MODELS.includes(initialModel)) {
     initialModel = 'gemini-3.5-flash-lite';
@@ -1049,6 +1058,7 @@
     apiKey: localStorage.getItem('xueyzhu_apikey_v2') || '',
     mode: localStorage.getItem('xueyzhu_mode') || 'Manhwa',
     sfx: savedSfx === null ? true : savedSfx === 'true',
+    numbered: savedNumbered === 'true',
     label: localStorage.getItem('xueyzhu_label') || 'Panel',
     textCase: localStorage.getItem('xueyzhu_text_case') || 'original',
     model: initialModel,
@@ -1141,6 +1151,12 @@
       pillSfx.classList.remove('sfx-on');
       legendSfx.classList.add('disabled-sfx');
     }
+    const pillNumbered = $('pillNumbered');
+    if (!state.sfx && state.numbered) {
+      pillNumbered.style.display = 'inline-flex';
+    } else {
+      pillNumbered.style.display = 'none';
+    }
   }
 
   function openModal(id) {
@@ -1160,6 +1176,8 @@
       el.classList.toggle('selected', el.dataset.mode === draftMode);
     });
     $('checkSfx').checked = state.sfx;
+    $('checkNumbered').checked = state.numbered;
+    $('numberedOptionWrap').style.display = state.sfx ? 'none' : 'flex';
     $('selectLabel').value = state.label;
     $('selectTextCase').value = state.textCase;
     $('selectModel').value = state.model;
@@ -1181,10 +1199,15 @@
     });
   });
 
+  $('checkSfx').addEventListener('change', () => {
+    $('numberedOptionWrap').style.display = $('checkSfx').checked ? 'none' : 'flex';
+  });
+
   $('btnSaveSettings').addEventListener('click', () => {
     state.apiKey = $('inputApiKey').value.trim();
     state.mode = draftMode;
     state.sfx = $('checkSfx').checked;
+    state.numbered = !state.sfx && $('checkNumbered').checked;
     state.label = $('selectLabel').value;
     state.textCase = $('selectTextCase').value;
     state.model = $('selectModel').value;
@@ -1193,6 +1216,7 @@
     localStorage.setItem('xueyzhu_apikey_v2', state.apiKey);
     localStorage.setItem('xueyzhu_mode', state.mode);
     localStorage.setItem('xueyzhu_sfx_v3', String(state.sfx));
+    localStorage.setItem('xueyzhu_numbered_v1', String(state.numbered));
     localStorage.setItem('xueyzhu_label', state.label);
     localStorage.setItem('xueyzhu_text_case', state.textCase);
     localStorage.setItem('xueyzhu_model', state.model);
@@ -1200,7 +1224,7 @@
     if ($('resultText').value.trim()) {
       const currentVal = $('resultText').value;
       const updatedVal = currentVal.split('\n').map(line => {
-        const m = line.match(/^(\(\):|\[\]:|\/\/:|":)(\s*)(.*)$/);
+        const m = line.match(/^(\(\):|\[\]:|\/\/:|":|\d+\.)(\s*)(.*)$/);
         if (!m) return line;
         if (state.textCase === 'lowercase') return m[1] + m[2] + m[3].toLowerCase();
         if (state.textCase === 'uppercase') return m[1] + m[2] + m[3].toUpperCase();
@@ -1452,7 +1476,7 @@
         const targetH = Math.max(1, Math.round(img.height * scale));
 
         const maxSliceH = 2200;
-        const overlap = 120;
+        const overlap = 40;
 
         if (targetH <= maxSliceH + 300) {
           const canvas = document.createElement('canvas');
@@ -1534,6 +1558,8 @@ ATURAN MUTLAK:
         }
         line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*\[(.*)\]$/, '$1 $2');
         line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*\((.*)\)$/, '$1 $2');
+        line = line.replace(/^\(\)\.\s*/, '(): ');
+        line = line.replace(/^\[\]\.\s*/, '[]: ');
         line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*(.+)$/, '$1 $2');
         return line;
       })
@@ -1565,7 +1591,7 @@ ATURAN MUTLAK:
       }
     };
 
-    // Timeout 25 detik per potongan agar tidak nge-stuck selamanya
+    // Timeout 12 detik per potongan agar cepat pindah ke model cadangan
     const timeoutController = new AbortController();
     let timedOut = false;
     const onOuterAbort = () => timeoutController.abort();
@@ -1576,7 +1602,7 @@ ATURAN MUTLAK:
     const timer = setTimeout(() => {
       timedOut = true;
       timeoutController.abort();
-    }, 25000);
+    }, 12000);
 
     try {
       const res = await fetch(url, {
@@ -1598,7 +1624,7 @@ ATURAN MUTLAK:
       return cleanOcrOutput(text);
     } catch (err) {
       if (timedOut) {
-        const timeoutErr = new Error(`Koneksi ke ${modelName} terlalu lama (timeout 25 detik)`);
+        const timeoutErr = new Error(`Koneksi ke ${modelName} terlalu lama (timeout 12 detik)`);
         timeoutErr.isTimeout = true;
         throw timeoutErr;
       }
@@ -1637,11 +1663,11 @@ ATURAN MUTLAK:
             $('lpDetailText').textContent = err.isTimeout
               ? `Model ${modelName} lemot/nyangkut, pindah otomatis ke model cadangan...`
               : `Server ${modelName} sedang penuh, pindah otomatis ke model cadangan...`;
-            await sleep(500);
+            await sleep(200);
             break;
           }
           if (isRateLimit && attempt < 1) {
-            await sleep(1800);
+            await sleep(1000);
             continue;
           }
           break;
@@ -1709,7 +1735,7 @@ ATURAN MUTLAK:
 
         updateLiveProgress(i, totalPhotos, 0, totalSlices, fileItem.name);
 
-        const sliceConcurrency = Math.min(2, totalSlices);
+        const sliceConcurrency = Math.min(3, totalSlices);
         const sliceWorkers = Array.from({ length: sliceConcurrency }, async () => {
           while (nextSliceIdx < totalSlices) {
             if (signal.aborted) return;
@@ -1724,20 +1750,63 @@ ATURAN MUTLAK:
         await Promise.all(sliceWorkers);
         if (signal.aborted) break;
 
+        const stripPrefix = (l) => l.replace(/^(\(\):|\[\]:|\/\/:|":|[()\[\].])+\s*/, '').trim();
+        const normalizeText = (l) => stripPrefix(l).toLowerCase().replace(/[\s.,!?~'"`\-—…·]+/g, '');
+        const isDuplicateOrOverlap = (prevLine, currLine) => {
+          if (!prevLine || !currLine) return false;
+          if (prevLine === currLine) return true;
+          const a = normalizeText(prevLine);
+          const b = normalizeText(currLine);
+          if (!a || !b) return false;
+          if (a === b) return true;
+          // Cek apakah potongan bawah/atas mengulang sebagian kalimat yang sama (min 6 karakter)
+          if (b.length >= 6 && a.includes(b)) return true;
+          if (a.length >= 6 && b.includes(a)) return true;
+          return false;
+        };
+
         const mergedLines = [];
         for (const st of sliceTexts) {
           if (!st) continue;
-          for (const line of st.split('\n')) {
-            if (mergedLines.length === 0 || mergedLines[mergedLines.length - 1] !== line) {
-              mergedLines.push(line);
+          const lines = st.split('\n').map(l => l.trim()).filter(Boolean);
+          for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            // Cek 3 baris terakhir untuk mencegah duplikat akibat overlap potongan
+            const windowStart = Math.max(0, mergedLines.length - 3);
+            let dupIdx = -1;
+            for (let mi = windowStart; mi < mergedLines.length; mi++) {
+              if (isDuplicateOrOverlap(mergedLines[mi], line)) {
+                dupIdx = mi;
+                break;
+              }
             }
+            if (dupIdx !== -1) {
+              // Jika baris baru jauh lebih panjang/lengkap dari baris lama, ganti dengan yang lebih lengkap
+              const oldNormLen = normalizeText(mergedLines[dupIdx]).length;
+              const newNormLen = normalizeText(line).length;
+              if (newNormLen > oldNormLen + 2) {
+                mergedLines[dupIdx] = line;
+              }
+              continue;
+            }
+            mergedLines.push(line);
           }
         }
 
         const padLen = Math.max(2, String(totalPhotos).length);
         const numStr = String(i + 1).padStart(padLen, '0');
-        const panelText = mergedLines.length > 0 ? mergedLines.join('\n') : '(Tidak ada teks)';
-        finalPanels.push(`${state.label} ${numStr}\n${panelText}`);
+        let panelText = '(Tidak ada teks)';
+        if (mergedLines.length > 0) {
+          if (!state.sfx && state.numbered) {
+            panelText = mergedLines
+              .map((line, idx) => `${idx + 1}. ${stripPrefix(line)}`)
+              .join('\n\n');
+          } else {
+            panelText = mergedLines.join('\n');
+          }
+        }
+        const panelSep = (!state.sfx && state.numbered) ? '\n\n' : '\n';
+        finalPanels.push(`${state.label} ${numStr}${panelSep}${panelText}`);
 
         $('resultText').value = finalPanels.join('\n\n');
       }
