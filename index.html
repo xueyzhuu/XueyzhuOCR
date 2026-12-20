@@ -942,10 +942,10 @@
     <div class="form-group">
       <label class="form-label" for="selectModel">Model Gemini</label>
       <select class="form-select" id="selectModel">
-        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default + Auto Fallback)</option>
-        <option value="gemini-3.6-flash">gemini-3.6-flash (Stabil &amp; Cepat)</option>
-        <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ringan &amp; Anti Padat)</option>
-        <option value="gemini-4-hydrogen">gemini-4-hydrogen (Generasi Terbaru)</option>
+        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default - Cepat &amp; Stabil)</option>
+        <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ringan &amp; Anti Timeout)</option>
+        <option value="gemini-3.6-flash">gemini-3.6-flash (Stabil &amp; Akurat)</option>
+        <option value="gemini-4-hydrogen">gemini-4-hydrogen (Generasi Terbaru - Bisa Lebih Lama)</option>
       </select>
     </div>
 
@@ -1067,7 +1067,8 @@
     files: [],
     isProcessing: false,
     abortController: null,
-    cachedWorkingModel: null
+    cachedWorkingModel: null,
+    timedOutModels: new Set()
   };
 
   let draftMode = state.mode;
@@ -1591,7 +1592,7 @@ ATURAN MUTLAK:
       }
     };
 
-    // Timeout 12 detik per potongan agar cepat pindah ke model cadangan
+    // Timeout 25 detik per potongan agar stabil di jaringan HP dan tidak mudah putus
     const timeoutController = new AbortController();
     let timedOut = false;
     const onOuterAbort = () => timeoutController.abort();
@@ -1602,7 +1603,7 @@ ATURAN MUTLAK:
     const timer = setTimeout(() => {
       timedOut = true;
       timeoutController.abort();
-    }, 12000);
+    }, 25000);
 
     try {
       const res = await fetch(url, {
@@ -1624,7 +1625,7 @@ ATURAN MUTLAK:
       return cleanOcrOutput(text);
     } catch (err) {
       if (timedOut) {
-        const timeoutErr = new Error(`Koneksi ke ${modelName} terlalu lama (timeout 12 detik)`);
+        const timeoutErr = new Error(`Koneksi ke ${modelName} terlalu lama (timeout 25 detik)`);
         timeoutErr.isTimeout = true;
         throw timeoutErr;
       }
@@ -1640,14 +1641,20 @@ ATURAN MUTLAK:
       state.cachedWorkingModel,
       state.model,
       'gemini-3.5-flash-lite',
-      'gemini-3.6-flash',
       'gemini-3.1-flash-lite',
-      'gemini-4-hydrogen'
+      'gemini-3.6-flash'
     ].filter(Boolean);
+    // Hanya masukkan gemini-4-hydrogen di paling akhir jika memang tidak ada model lain
+    if (!fallbackPool.includes('gemini-4-hydrogen')) {
+      fallbackPool.push('gemini-4-hydrogen');
+    }
     const candidates = Array.from(new Set(fallbackPool));
 
     let lastError = null;
     for (const modelName of candidates) {
+      if (state.timedOutModels && state.timedOutModels.has(modelName) && modelName !== state.cachedWorkingModel) {
+        continue;
+      }
       for (let attempt = 0; attempt < 2; attempt++) {
         if (signal.aborted) throw new Error('Dibatalkan');
         try {
@@ -1660,21 +1667,27 @@ ATURAN MUTLAK:
           const isHighDemand = err.status === 503 || err.isTimeout || /high demand|overloaded|unavailable|timeout/i.test(err.message);
           const isRateLimit = err.status === 429 || /quota|rate|resource_exhausted/i.test(err.message);
           if (isHighDemand) {
+            if (err.isTimeout) {
+              if (!state.timedOutModels) state.timedOutModels = new Set();
+              state.timedOutModels.add(modelName);
+            }
             $('lpDetailText').textContent = err.isTimeout
-              ? `Model ${modelName} lemot/nyangkut, pindah otomatis ke model cadangan...`
-              : `Server ${modelName} sedang penuh, pindah otomatis ke model cadangan...`;
-            await sleep(200);
+              ? `Model ${modelName} lambat, otomatis pindah ke model yang lebih cepat...`
+              : `Server ${modelName} sedang padat, pindah otomatis ke model cadangan...`;
+            await sleep(250);
             break;
           }
           if (isRateLimit && attempt < 1) {
-            await sleep(1000);
+            await sleep(1200);
             continue;
           }
           break;
         }
       }
     }
-    throw lastError || new Error('Gagal memproses OCR.');
+    // Jika semua model di-skip karena timeout sebelumnya, reset cache agar percobaan berikutnya bisa mencoba ulang
+    if (state.timedOutModels) state.timedOutModels.clear();
+    throw lastError || new Error('Gagal memproses OCR. Coba lagi atau ganti model di Pengaturan.');
   }
 
   function updateLiveProgress(photoIndex, totalPhotos, sliceDone, totalSlices, fileName) {
@@ -1707,6 +1720,7 @@ ATURAN MUTLAK:
     }
 
     state.isProcessing = true;
+    state.timedOutModels = new Set();
     state.abortController = new AbortController();
     const signal = state.abortController.signal;
 
@@ -1735,7 +1749,7 @@ ATURAN MUTLAK:
 
         updateLiveProgress(i, totalPhotos, 0, totalSlices, fileItem.name);
 
-        const sliceConcurrency = Math.min(3, totalSlices);
+        const sliceConcurrency = Math.min(2, totalSlices);
         const sliceWorkers = Array.from({ length: sliceConcurrency }, async () => {
           while (nextSliceIdx < totalSlices) {
             if (signal.aborted) return;
