@@ -870,9 +870,13 @@
     </div>
 
     <div class="form-group">
-      <label class="form-label" for="inputApiKey">API Key Gemini</label>
+      <label class="form-label" for="inputApiKey">API Key Gemini (Utama)</label>
       <input type="text" class="form-input" id="inputApiKey" placeholder="AQ...." autocomplete="off" spellcheck="false">
-      <div class="form-hint">Mendukung kunci <strong>AIzaSy...</strong> maupun <strong>AQ....</strong> dengan perpindahan otomatis ke model yang aktif jika server sedang padat.</div>
+      <label class="form-label" for="inputApiKeyBackup1" style="margin-top:10px;">API Key Cadangan 1 (Opsional)</label>
+      <input type="text" class="form-input" id="inputApiKeyBackup1" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
+      <label class="form-label" for="inputApiKeyBackup2" style="margin-top:10px;">API Key Cadangan 2 (Opsional)</label>
+      <input type="text" class="form-input" id="inputApiKeyBackup2" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
+      <div class="form-hint">Mendukung kunci <strong>AIzaSy...</strong> maupun <strong>AQ....</strong> Jika kuota API key utama habis atau error, sistem otomatis berpindah ke API Key cadangan dan model yang aktif.</div>
     </div>
 
     <div class="form-group">
@@ -1056,6 +1060,8 @@
 
   const state = {
     apiKey: localStorage.getItem('xueyzhu_apikey_v2') || '',
+    apiKeyBackup1: localStorage.getItem('xueyzhu_apikey_backup1') || '',
+    apiKeyBackup2: localStorage.getItem('xueyzhu_apikey_backup2') || '',
     mode: localStorage.getItem('xueyzhu_mode') || 'Manhwa',
     sfx: savedSfx === null ? true : savedSfx === 'true',
     numbered: savedNumbered === 'true',
@@ -1068,7 +1074,8 @@
     isProcessing: false,
     abortController: null,
     cachedWorkingModel: null,
-    timedOutModels: new Set()
+    timedOutModels: new Set(),
+    quotaExceededModels: new Set()
   };
 
   let draftMode = state.mode;
@@ -1140,7 +1147,8 @@
       uppercase: 'Teks: Besar Semua'
     };
     $('pillTextCase').textContent = caseLabels[state.textCase] || 'Teks: Asli';
-    $('pillApi').textContent = state.apiKey.trim() ? 'API Key Tersimpan ✓' : 'API Key Belum Diisi';
+    const activeKeyCount = [state.apiKey, state.apiKeyBackup1, state.apiKeyBackup2].filter(k => k && k.trim()).length;
+    $('pillApi').textContent = activeKeyCount > 0 ? `API Key Tersimpan (${activeKeyCount}) ✓` : 'API Key Belum Diisi';
     const pillSfx = $('pillSfx');
     const legendSfx = $('legendSfxItem');
     if (state.sfx) {
@@ -1172,6 +1180,8 @@
 
   function openSettingsModal() {
     $('inputApiKey').value = state.apiKey;
+    $('inputApiKeyBackup1').value = state.apiKeyBackup1;
+    $('inputApiKeyBackup2').value = state.apiKeyBackup2;
     draftMode = state.mode;
     document.querySelectorAll('#modeOptions .mode-option').forEach(el => {
       el.classList.toggle('selected', el.dataset.mode === draftMode);
@@ -1206,6 +1216,8 @@
 
   $('btnSaveSettings').addEventListener('click', () => {
     state.apiKey = $('inputApiKey').value.trim();
+    state.apiKeyBackup1 = $('inputApiKeyBackup1').value.trim();
+    state.apiKeyBackup2 = $('inputApiKeyBackup2').value.trim();
     state.mode = draftMode;
     state.sfx = $('checkSfx').checked;
     state.numbered = !state.sfx && $('checkNumbered').checked;
@@ -1213,8 +1225,12 @@
     state.textCase = $('selectTextCase').value;
     state.model = $('selectModel').value;
     state.cachedWorkingModel = null;
+    state.timedOutModels = new Set();
+    state.quotaExceededModels = new Set();
 
     localStorage.setItem('xueyzhu_apikey_v2', state.apiKey);
+    localStorage.setItem('xueyzhu_apikey_backup1', state.apiKeyBackup1);
+    localStorage.setItem('xueyzhu_apikey_backup2', state.apiKeyBackup2);
     localStorage.setItem('xueyzhu_mode', state.mode);
     localStorage.setItem('xueyzhu_sfx_v3', String(state.sfx));
     localStorage.setItem('xueyzhu_numbered_v1', String(state.numbered));
@@ -1471,13 +1487,13 @@
           return;
         }
 
-        const maxWidth = 860;
+        const maxWidth = 820;
         const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
         const targetW = Math.max(1, Math.round(img.width * scale));
         const targetH = Math.max(1, Math.round(img.height * scale));
 
-        const maxSliceH = 2200;
-        const overlap = 40;
+        const maxSliceH = 3600;
+        const overlap = 60;
 
         if (targetH <= maxSliceH + 300) {
           const canvas = document.createElement('canvas');
@@ -1541,28 +1557,51 @@ ATURAN MUTLAK:
 1. DILARANG membungkus teks dengan tanda kurung siku atau kurung biasa tambahan.
    BENAR: (): hoi hoi hoi
    SALAH: (): [hoi hoi hoi] atau (hoi hoi hoi)
-2. Jangan menulis label jenis bubble (seperti kata "bubble" atau "SFX") di akhir teks, tulis teks di gambarnya saja.
-3. Jangan menerjemahkan dan jangan memberi komentar apa pun. Jika tidak ada teks balas: KOSONG`;
+2. WAJIB gabungkan semua baris teks dalam SATU bubble/kotak menjadi SATU baris memanjang (dipisahkan spasi). DILARANG memutus/Enter di tengah kalimat dalam satu bubble.
+   BENAR: (): dimana kah kamu berada
+   SALAH:
+   (): dimana kah
+   kamu
+   berada
+3. Jangan menulis label jenis bubble (seperti kata "bubble" atau "SFX") di akhir teks, tulis teks di gambarnya saja.
+4. Jangan menerjemahkan dan jangan memberi komentar apa pun. Jika tidak ada teks balas: KOSONG`;
   }
 
   function cleanOcrOutput(raw) {
-    return raw
+    const rawLines = raw
       .split('\n')
       .map(line => line.trim())
-      .filter(line => line && line !== 'KOSONG' && line !== '(Tidak ada teks)')
-      .map(line => {
-        if (/^\([^():]+\)$/.test(line)) {
-          line = '(): ' + line.slice(1, -1).trim();
-        }
-        if (/^\[[^\[\]:]+\]$/.test(line)) {
-          line = '[]: ' + line.slice(1, -1).trim();
-        }
-        line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*\[(.*)\]$/, '$1 $2');
-        line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*\((.*)\)$/, '$1 $2');
+      .filter(line => line && line !== 'KOSONG' && line !== '(Tidak ada teks)');
+
+    const joinedLines = [];
+    const prefixRegex = /^(\(\):|\[\]:|\/\/:|":)/;
+
+    for (let line of rawLines) {
+      if (/^\([^():]+\)$/.test(line)) {
+        line = '(): ' + line.slice(1, -1).trim();
+      } else if (/^\[[^\[\]:]+\]$/.test(line)) {
+        line = '[]: ' + line.slice(1, -1).trim();
+      } else {
         line = line.replace(/^\(\)\.\s*/, '(): ');
         line = line.replace(/^\[\]\.\s*/, '[]: ');
+      }
+
+      if (prefixRegex.test(line)) {
+        joinedLines.push(line);
+      } else if (joinedLines.length > 0) {
+        // Gabungkan baris lanjutan ke baris sebelumnya agar satu bubble selalu nyambung 1 baris
+        joinedLines[joinedLines.length - 1] = joinedLines[joinedLines.length - 1] + ' ' + line;
+      } else {
+        joinedLines.push(line);
+      }
+    }
+
+    return joinedLines
+      .map(line => {
+        line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*\[(.*)\]$/, '$1 $2');
+        line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*\((.*)\)$/, '$1 $2');
         line = line.replace(/^(\(\):|\[\]:|\/\/:|":)\s*(.+)$/, '$1 $2');
-        return line;
+        return line.replace(/\s{2,}/g, ' ').trim();
       })
       .filter(line => state.sfx || !line.startsWith('//:'))
       .map(line => {
@@ -1578,8 +1617,9 @@ ATURAN MUTLAK:
 
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-  async function callGeminiOnce(modelName, base64Data, outerSignal) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(state.apiKey.trim())}`;
+  async function callGeminiOnce(modelName, base64Data, outerSignal, apiKeyToUse) {
+    const activeKey = (apiKeyToUse || state.apiKey || '').trim();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(activeKey)}`;
     const bodyPayload = {
       contents: [{
         parts: [
@@ -1637,57 +1677,79 @@ ATURAN MUTLAK:
   }
 
   async function processSingleSlice(base64Data, signal) {
+    const apiKeys = [
+      { label: 'Utama', key: state.apiKey.trim() },
+      { label: 'Cadangan 1', key: state.apiKeyBackup1.trim() },
+      { label: 'Cadangan 2', key: state.apiKeyBackup2.trim() }
+    ].filter(k => k.key.length > 0);
+
     const fallbackPool = [
       state.cachedWorkingModel,
       state.model,
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
-      'gemini-3.6-flash'
+      'gemini-3.6-flash',
+      'gemini-4-hydrogen'
     ].filter(Boolean);
-    // Hanya masukkan gemini-4-hydrogen di paling akhir jika memang tidak ada model lain
-    if (!fallbackPool.includes('gemini-4-hydrogen')) {
-      fallbackPool.push('gemini-4-hydrogen');
-    }
     const candidates = Array.from(new Set(fallbackPool));
 
     let lastError = null;
-    for (const modelName of candidates) {
-      if (state.timedOutModels && state.timedOutModels.has(modelName) && modelName !== state.cachedWorkingModel) {
-        continue;
-      }
-      for (let attempt = 0; attempt < 2; attempt++) {
-        if (signal.aborted) throw new Error('Dibatalkan');
-        try {
-          const result = await callGeminiOnce(modelName, base64Data, signal);
-          state.cachedWorkingModel = modelName;
-          return result;
-        } catch (err) {
+    for (let kIdx = 0; kIdx < apiKeys.length; kIdx++) {
+      const currentKeyObj = apiKeys[kIdx];
+      for (const modelName of candidates) {
+        const comboId = `${kIdx}:${modelName}`;
+        if (state.quotaExceededModels && state.quotaExceededModels.has(comboId)) {
+          continue;
+        }
+        if (state.timedOutModels && state.timedOutModels.has(comboId) && modelName !== state.cachedWorkingModel) {
+          continue;
+        }
+        for (let attempt = 0; attempt < 2; attempt++) {
           if (signal.aborted) throw new Error('Dibatalkan');
-          lastError = err;
-          const isHighDemand = err.status === 503 || err.isTimeout || /high demand|overloaded|unavailable|timeout/i.test(err.message);
-          const isRateLimit = err.status === 429 || /quota|rate|resource_exhausted/i.test(err.message);
-          if (isHighDemand) {
-            if (err.isTimeout) {
-              if (!state.timedOutModels) state.timedOutModels = new Set();
-              state.timedOutModels.add(modelName);
+          try {
+            const result = await callGeminiOnce(modelName, base64Data, signal, currentKeyObj.key);
+            state.cachedWorkingModel = modelName;
+            return result;
+          } catch (err) {
+            if (signal.aborted) throw new Error('Dibatalkan');
+            lastError = err;
+            const isHighDemand = err.status === 503 || err.isTimeout || /high demand|overloaded|unavailable|timeout/i.test(err.message);
+            const isDailyQuota = /per day|free_tier_requests|limit:\s*\d+|exceeded your current quota/i.test(err.message);
+            const isRateLimit = err.status === 429 || /quota|rate|resource_exhausted/i.test(err.message);
+
+            if (isDailyQuota) {
+              if (!state.quotaExceededModels) state.quotaExceededModels = new Set();
+              state.quotaExceededModels.add(comboId);
+              $('lpDetailText').textContent = `Kuota harian ${modelName} (${currentKeyObj.label}) habis, pindah otomatis...`;
+              await sleep(200);
+              break;
             }
-            $('lpDetailText').textContent = err.isTimeout
-              ? `Model ${modelName} lambat, otomatis pindah ke model yang lebih cepat...`
-              : `Server ${modelName} sedang padat, pindah otomatis ke model cadangan...`;
-            await sleep(250);
+            if (isHighDemand) {
+              if (err.isTimeout) {
+                if (!state.timedOutModels) state.timedOutModels = new Set();
+                state.timedOutModels.add(comboId);
+              }
+              $('lpDetailText').textContent = err.isTimeout
+                ? `Model ${modelName} (${currentKeyObj.label}) lambat, pindah ke model/kunci lain...`
+                : `Server ${modelName} (${currentKeyObj.label}) padat, pindah otomatis...`;
+              await sleep(250);
+              break;
+            }
+            if (isRateLimit) {
+              if (attempt < 1) {
+                await sleep(1200);
+                continue;
+              }
+              $('lpDetailText').textContent = `Batas permintaan ${modelName} (${currentKeyObj.label}) tercapai, pindah otomatis...`;
+              break;
+            }
             break;
           }
-          if (isRateLimit && attempt < 1) {
-            await sleep(1200);
-            continue;
-          }
-          break;
         }
       }
     }
-    // Jika semua model di-skip karena timeout sebelumnya, reset cache agar percobaan berikutnya bisa mencoba ulang
     if (state.timedOutModels) state.timedOutModels.clear();
-    throw lastError || new Error('Gagal memproses OCR. Coba lagi atau ganti model di Pengaturan.');
+    throw lastError || new Error('Kuota semua API Key dan model sedang habis. Coba lagi nanti atau ganti API Key.');
   }
 
   function updateLiveProgress(photoIndex, totalPhotos, sliceDone, totalSlices, fileName) {
@@ -1710,7 +1772,7 @@ ATURAN MUTLAK:
   }
 
   $('btnProcess').addEventListener('click', async () => {
-    if (!state.apiKey.trim()) {
+    if (!state.apiKey.trim() && !state.apiKeyBackup1.trim() && !state.apiKeyBackup2.trim()) {
       showStatus('Api key belum di isi. isi api key untuk menggunakan fitur OCR', 'error');
       return;
     }
