@@ -876,7 +876,7 @@
       <input type="text" class="form-input" id="inputApiKeyBackup1" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
       <label class="form-label" for="inputApiKeyBackup2" style="margin-top:10px;">API Key Cadangan 2 (Opsional)</label>
       <input type="text" class="form-input" id="inputApiKeyBackup2" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
-      <div class="form-hint">Mendukung kunci <strong>AIzaSy...</strong> maupun <strong>AQ....</strong> Jika kuota API key utama habis atau error, sistem otomatis berpindah ke API Key cadangan dan model yang aktif.</div>
+      <div class="form-hint">Mendukung kunci <strong>AIzaSy...</strong> maupun <strong>AQ....</strong> Jika kuota API key utama habis atau error, sistem otomatis berpindah ke API Key cadangan dan model yang aktif. <em>Catatan: Kuota Free Tier dibatasi per project/akun Google (~20 request/hari per model). Untuk cadangan yang efektif, buat API Key dari akun atau project Google AI Studio yang berbeda.</em></div>
     </div>
 
     <div class="form-group">
@@ -1492,10 +1492,11 @@
         const targetW = Math.max(1, Math.round(img.width * scale));
         const targetH = Math.max(1, Math.round(img.height * scale));
 
-        const maxSliceH = 3600;
-        const overlap = 60;
+        // Mode Hemat Kuota: potong lebih panjang (6500px) agar jumlah request API jauh lebih sedikit
+        const maxSliceH = 6500;
+        const overlap = 80;
 
-        if (targetH <= maxSliceH + 300) {
+        if (targetH <= maxSliceH + 500) {
           const canvas = document.createElement('canvas');
           canvas.width = targetW;
           canvas.height = targetH;
@@ -1546,25 +1547,22 @@
       ? '//: efek suara/SFX (contoh: //: Brak!!)'
       : 'ABAIKAN SFX (jangan tulis //:)';
 
-    return `Ekstrak teks dialog komik dengan alur baca ${flow}.
+    return `Ekstrak HANYA teks yang BENAR-BENAR TERLIHAT dan TERBACA JELAS di dalam gambar ini dengan alur baca ${flow}.
 Setiap baris WAJIB diawali tanda berikut lalu spasi lalu teks aslinya saja:
-(): teks dalam bubble bulat (contoh: (): hoi hoi hoi)
-[]: teks dalam bubble kotak atau narasi (contoh: []: aku menoleh)
+(): teks dalam bubble bulat
+[]: teks dalam bubble kotak atau narasi
 ${sfxInstruction}
-": teks yang ada di luar bubble/kotak (contoh: ": sialan apa itu)
+": teks yang ada di luar bubble/kotak
 
-ATURAN MUTLAK:
-1. DILARANG membungkus teks dengan tanda kurung siku atau kurung biasa tambahan.
+ATURAN MUTLAK (ANTI-HALUSINASI):
+1. DILARANG KERAS mengarang, menebak, atau menambahkan teks yang tidak ada di gambar (terutama dilarang memunculkan teks bahasa Jepang/Korea/Inggris yang tidak terlihat di gambar!). Jika gambar hanya berisi ilustrasi/latar kosong tanpa teks, WAJIB balas: KOSONG
+2. Pertahankan bahasa dan huruf asli persis seperti yang tertulis di gambar. Jangan menerjemahkan.
+3. DILARANG membungkus teks dengan tanda kurung siku atau kurung biasa tambahan.
    BENAR: (): hoi hoi hoi
    SALAH: (): [hoi hoi hoi] atau (hoi hoi hoi)
-2. WAJIB gabungkan semua baris teks dalam SATU bubble/kotak menjadi SATU baris memanjang (dipisahkan spasi). DILARANG memutus/Enter di tengah kalimat dalam satu bubble.
-   BENAR: (): dimana kah kamu berada
-   SALAH:
-   (): dimana kah
-   kamu
-   berada
-3. Jangan menulis label jenis bubble (seperti kata "bubble" atau "SFX") di akhir teks, tulis teks di gambarnya saja.
-4. Jangan menerjemahkan dan jangan memberi komentar apa pun. Jika tidak ada teks balas: KOSONG`;
+4. WAJIB gabungkan semua baris teks dalam SATU bubble/kotak menjadi SATU baris memanjang (dipisahkan spasi). DILARANG memutus/Enter di tengah kalimat dalam satu bubble.
+5. Jangan menulis label jenis bubble (seperti kata "bubble" atau "SFX") di akhir teks, tulis teks di gambarnya saja.
+6. Jangan memberi komentar apa pun.`;
   }
 
   function cleanOcrOutput(raw) {
@@ -1628,7 +1626,9 @@ ATURAN MUTLAK:
         ]
       }],
       generationConfig: {
-        temperature: 0.1
+        temperature: 0.0,
+        topP: 0.1,
+        topK: 1
       }
     };
 
@@ -1688,8 +1688,7 @@ ATURAN MUTLAK:
       state.model,
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
-      'gemini-3.6-flash',
-      'gemini-4-hydrogen'
+      'gemini-3.6-flash'
     ].filter(Boolean);
     const candidates = Array.from(new Set(fallbackPool));
 
@@ -1713,12 +1712,29 @@ ATURAN MUTLAK:
           } catch (err) {
             if (signal.aborted) throw new Error('Dibatalkan');
             lastError = err;
-            const isHighDemand = err.status === 503 || err.isTimeout || /high demand|overloaded|unavailable|timeout/i.test(err.message);
-            const isDailyQuota = /per day|free_tier_requests|limit:\s*\d+|exceeded your current quota/i.test(err.message);
-            const isRateLimit = err.status === 429 || /quota|rate|resource_exhausted/i.test(err.message);
+            const errMsg = String(err.message || '');
+            const isInvalidKey = err.status === 401 || err.status === 403 || /api key not valid|invalid api key|permission_denied|unauthenticated/i.test(errMsg);
+            const isModelNotFound = err.status === 404 || /not found|is not supported for generatecontent/i.test(errMsg);
+            const isHighDemand = err.status === 503 || err.isTimeout || /high demand|overloaded|unavailable|timeout/i.test(errMsg);
+            const isDailyQuota = /per day|perday|daily quota|requests per day/i.test(errMsg);
+            const isRateLimit = err.status === 429 || /quota|rate|resource_exhausted|too many requests/i.test(errMsg);
 
+            if (isInvalidKey) {
+              $('lpDetailText').textContent = `API Key (${currentKeyObj.label}) tidak valid / ditolak, pindah ke cadangan...`;
+              await sleep(200);
+              // Tandai semua model untuk key ini agar langsung lompat ke API key berikutnya
+              for (const m of candidates) {
+                state.quotaExceededModels.add(`${kIdx}:${m}`);
+              }
+              break;
+            }
+            if (isModelNotFound) {
+              $('lpDetailText').textContent = `Model ${modelName} tidak tersedia, pindah otomatis...`;
+              state.timedOutModels.add(comboId);
+              await sleep(150);
+              break;
+            }
             if (isDailyQuota) {
-              if (!state.quotaExceededModels) state.quotaExceededModels = new Set();
               state.quotaExceededModels.add(comboId);
               $('lpDetailText').textContent = `Kuota harian ${modelName} (${currentKeyObj.label}) habis, pindah otomatis...`;
               await sleep(200);
@@ -1726,7 +1742,6 @@ ATURAN MUTLAK:
             }
             if (isHighDemand) {
               if (err.isTimeout) {
-                if (!state.timedOutModels) state.timedOutModels = new Set();
                 state.timedOutModels.add(comboId);
               }
               $('lpDetailText').textContent = err.isTimeout
@@ -1737,7 +1752,8 @@ ATURAN MUTLAK:
             }
             if (isRateLimit) {
               if (attempt < 1) {
-                await sleep(1200);
+                $('lpDetailText').textContent = `Terlalu cepat (rate limit) di ${modelName} (${currentKeyObj.label}), tunggu sebentar...`;
+                await sleep(1800);
                 continue;
               }
               $('lpDetailText').textContent = `Batas permintaan ${modelName} (${currentKeyObj.label}) tercapai, pindah otomatis...`;
@@ -1746,10 +1762,20 @@ ATURAN MUTLAK:
             break;
           }
         }
+        // Jika key ini sudah ditandai tidak valid, langsung lanjut ke API key cadangan berikutnya
+        if (state.quotaExceededModels.has(`${kIdx}:${modelName}`) && lastError && /api key not valid|invalid api key|permission_denied|unauthenticated/i.test(String(lastError.message || ''))) {
+          break;
+        }
       }
     }
     if (state.timedOutModels) state.timedOutModels.clear();
-    throw lastError || new Error('Kuota semua API Key dan model sedang habis. Coba lagi nanti atau ganti API Key.');
+    const detail = lastError && lastError.message ? lastError.message : 'Tidak ada respons dari server Gemini.';
+    if (/per day|perday|daily quota|requests per day/i.test(detail)) {
+      const retryMatch = detail.match(/retry in\s+([0-9hms.]+)/i);
+      const retryHint = retryMatch ? ` (coba lagi dalam ${retryMatch[1]})` : '';
+      throw new Error(`Kuota harian gratis (Free Tier) pada SEMUA API Key & model yang dicoba sudah habis${retryHint}. Solusi: tunggu reset kuota atau tambahkan API Key baru dari akun/project Google AI Studio berbeda di Pengaturan. Detail: ${detail}`);
+    }
+    throw new Error(`Gagal memproses OCR. Detail error asli: ${detail}`);
   }
 
   function updateLiveProgress(photoIndex, totalPhotos, sliceDone, totalSlices, fileName) {
@@ -1783,6 +1809,7 @@ ATURAN MUTLAK:
 
     state.isProcessing = true;
     state.timedOutModels = new Set();
+    state.quotaExceededModels = new Set();
     state.abortController = new AbortController();
     const signal = state.abortController.signal;
 
@@ -1811,7 +1838,7 @@ ATURAN MUTLAK:
 
         updateLiveProgress(i, totalPhotos, 0, totalSlices, fileItem.name);
 
-        const sliceConcurrency = Math.min(2, totalSlices);
+        const sliceConcurrency = 1; // Berurutan agar hemat kuota & langsung stop jika semua key habis
         const sliceWorkers = Array.from({ length: sliceConcurrency }, async () => {
           while (nextSliceIdx < totalSlices) {
             if (signal.aborted) return;
