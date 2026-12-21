@@ -870,13 +870,41 @@
     </div>
 
     <div class="form-group">
-      <label class="form-label" for="inputApiKey">API Key Gemini (Utama)</label>
-      <input type="text" class="form-input" id="inputApiKey" placeholder="AQ...." autocomplete="off" spellcheck="false">
-      <label class="form-label" for="inputApiKeyBackup1" style="margin-top:10px;">API Key Cadangan 1 (Opsional)</label>
-      <input type="text" class="form-input" id="inputApiKeyBackup1" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
-      <label class="form-label" for="inputApiKeyBackup2" style="margin-top:10px;">API Key Cadangan 2 (Opsional)</label>
-      <input type="text" class="form-input" id="inputApiKeyBackup2" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
-      <div class="form-hint">Mendukung kunci <strong>AIzaSy...</strong> maupun <strong>AQ....</strong> Jika kuota API key utama habis atau error, sistem otomatis berpindah ke API Key cadangan dan model yang aktif. <em>Catatan: Kuota Free Tier dibatasi per project/akun Google (~20 request/hari per model). Untuk cadangan yang efektif, buat API Key dari akun atau project Google AI Studio yang berbeda.</em></div>
+      <label class="form-label" for="inputApiKey">GEMINI API KEY</label>
+      <input type="text" class="form-input" id="inputApiKey" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
+
+      <button type="button" id="toggleBackupGemini" style="margin-top:10px; background:none; border:none; color:var(--accent); font-size:15px; font-weight:800; cursor:pointer; display:flex; align-items:center; gap:7px; padding:6px 0;">
+        <span id="toggleBackupGeminiArrow">▸</span> Cadangan Gemini API Key
+      </button>
+      <div id="backupGeminiWrap" style="display:none; margin-top:8px; padding:10px 12px; background:var(--bg-sub); border:1.2px solid var(--border-color); border-radius:12px;">
+        <label class="form-label" for="inputApiKeyBackup1" style="font-size:13.5px;">API Key Cadangan 1 (Opsional)</label>
+        <input type="text" class="form-input" id="inputApiKeyBackup1" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
+        <label class="form-label" for="inputApiKeyBackup2" style="margin-top:10px; font-size:13.5px;">API Key Cadangan 2 (Opsional)</label>
+        <input type="text" class="form-input" id="inputApiKeyBackup2" placeholder="AIzaSy... / AQ...." autocomplete="off" spellcheck="false">
+        <div class="form-hint">Mendukung kunci <strong>AIzaSy...</strong> maupun <strong>AQ....</strong> Buatlah API Key cadangan dari <strong>Project atau Akun Google berbeda</strong> agar kuota tidak habis bersamaan.</div>
+      </div>
+
+      <label class="form-label" for="selectModel" style="margin-top:12px;">Cadangan Model Gemini</label>
+      <select class="form-select" id="selectModel">
+        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default - Cepat &amp; Stabil)</option>
+        <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ringan &amp; Anti Timeout)</option>
+        <option value="gemini-3.6-flash">gemini-3.6-flash (Stabil &amp; Akurat)</option>
+        <option value="gemini-4-hydrogen">gemini-4-hydrogen (Generasi Terbaru - Bisa Lebih Lama)</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="border-top:1.5px dashed var(--border-color); padding-top:14px;">
+      <label class="form-label" for="inputOpenRouterKey">OPEN-ROUTER API KEY</label>
+      <input type="text" class="form-input" id="inputOpenRouterKey" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false">
+      <label class="form-label" for="selectOpenRouterModel" style="margin-top:10px;">Model OpenRouter</label>
+      <select class="form-select" id="selectOpenRouterModel">
+        <option value="qwen/qwen2.5-vl-72b-instruct:free" selected>qwen/qwen2.5-vl-72b-instruct:free (Default - Gratis)</option>
+        <option value="meta-llama/llama-3.2-11b-vision-instruct:free">meta-llama/llama-3.2-11b-vision-instruct:free (Gratis)</option>
+        <option value="google/gemini-2.5-flash">google/gemini-2.5-flash (Berbayar - Cepat &amp; Akurat)</option>
+        <option value="google/gemini-2.0-flash-001">google/gemini-2.0-flash-001 (Berbayar - Stabil &amp; Murah)</option>
+        <option value="openai/gpt-4o-mini">openai/gpt-4o-mini (Berbayar - Cepat &amp; Bagus untuk OCR)</option>
+      </select>
+      <div class="form-hint">Jika OpenRouter diisi, sistem mencoba OpenRouter dulu. Jika <strong>gambar ditolak / ke-skip / limit</strong>, otomatis dipindahkan ke <strong>Gemini</strong> (Utama → Cadangan 1 → Cadangan 2).</div>
     </div>
 
     <div class="form-group">
@@ -940,16 +968,6 @@
         <option value="Panel">Panel (Panel 01, 02...)</option>
         <option value="Page">Page (Page 01, 02...)</option>
         <option value="Halaman">Halaman (Halaman 01, 02...)</option>
-      </select>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label" for="selectModel">Model Gemini</label>
-      <select class="form-select" id="selectModel">
-        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default - Cepat &amp; Stabil)</option>
-        <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ringan &amp; Anti Timeout)</option>
-        <option value="gemini-3.6-flash">gemini-3.6-flash (Stabil &amp; Akurat)</option>
-        <option value="gemini-4-hydrogen">gemini-4-hydrogen (Generasi Terbaru - Bisa Lebih Lama)</option>
       </select>
     </div>
 
@@ -1062,6 +1080,8 @@
     apiKey: localStorage.getItem('xueyzhu_apikey_v2') || '',
     apiKeyBackup1: localStorage.getItem('xueyzhu_apikey_backup1') || '',
     apiKeyBackup2: localStorage.getItem('xueyzhu_apikey_backup2') || '',
+    openRouterKey: localStorage.getItem('xueyzhu_openrouter_key') || '',
+    openRouterModel: localStorage.getItem('xueyzhu_openrouter_model') || 'qwen/qwen2.5-vl-72b-instruct:free',
     mode: localStorage.getItem('xueyzhu_mode') || 'Manhwa',
     sfx: savedSfx === null ? true : savedSfx === 'true',
     numbered: savedNumbered === 'true',
@@ -1148,7 +1168,16 @@
     };
     $('pillTextCase').textContent = caseLabels[state.textCase] || 'Teks: Asli';
     const activeKeyCount = [state.apiKey, state.apiKeyBackup1, state.apiKeyBackup2].filter(k => k && k.trim()).length;
-    $('pillApi').textContent = activeKeyCount > 0 ? `API Key Tersimpan (${activeKeyCount}) ✓` : 'API Key Belum Diisi';
+    const hasOR = Boolean(state.openRouterKey && state.openRouterKey.trim());
+    if (activeKeyCount > 0 && hasOR) {
+      $('pillApi').textContent = `Gemini (${activeKeyCount}) + OpenRouter ✓`;
+    } else if (activeKeyCount > 0) {
+      $('pillApi').textContent = `API Key Tersimpan (${activeKeyCount}) ✓`;
+    } else if (hasOR) {
+      $('pillApi').textContent = `OpenRouter Tersimpan ✓`;
+    } else {
+      $('pillApi').textContent = 'API Key Belum Diisi';
+    }
     const pillSfx = $('pillSfx');
     const legendSfx = $('legendSfxItem');
     if (state.sfx) {
@@ -1182,6 +1211,11 @@
     $('inputApiKey').value = state.apiKey;
     $('inputApiKeyBackup1').value = state.apiKeyBackup1;
     $('inputApiKeyBackup2').value = state.apiKeyBackup2;
+    const hasBackup = Boolean(state.apiKeyBackup1.trim() || state.apiKeyBackup2.trim());
+    $('backupGeminiWrap').style.display = hasBackup ? 'block' : 'none';
+    $('toggleBackupGeminiArrow').textContent = hasBackup ? '▾' : '▸';
+    $('inputOpenRouterKey').value = state.openRouterKey;
+    $('selectOpenRouterModel').value = state.openRouterModel;
     draftMode = state.mode;
     document.querySelectorAll('#modeOptions .mode-option').forEach(el => {
       el.classList.toggle('selected', el.dataset.mode === draftMode);
@@ -1196,6 +1230,13 @@
   }
 
   $('btnOpenSettings').addEventListener('click', openSettingsModal);
+  $('toggleBackupGemini').addEventListener('click', () => {
+    const wrap = $('backupGeminiWrap');
+    const arrow = $('toggleBackupGeminiArrow');
+    const isHidden = wrap.style.display === 'none';
+    wrap.style.display = isHidden ? 'block' : 'none';
+    arrow.textContent = isHidden ? '▾' : '▸';
+  });
   $('closeSettingsX').addEventListener('click', () => closeModal('modalSettings'));
   $('modalSettings').addEventListener('click', (e) => {
     if (e.target === $('modalSettings')) closeModal('modalSettings');
@@ -1218,6 +1259,15 @@
     state.apiKey = $('inputApiKey').value.trim();
     state.apiKeyBackup1 = $('inputApiKeyBackup1').value.trim();
     state.apiKeyBackup2 = $('inputApiKeyBackup2').value.trim();
+    state.openRouterKey = $('inputOpenRouterKey').value.trim();
+    state.openRouterModel = $('selectOpenRouterModel').value;
+
+    // Peringatan jika API Key cadangan ternyata sama persis dengan utama
+    const filledKeys = [state.apiKey, state.apiKeyBackup1, state.apiKeyBackup2].filter(Boolean);
+    const uniqueKeys = new Set(filledKeys);
+    if (filledKeys.length > uniqueKeys.size) {
+      alert('Perhatian: Ada API Key yang sama/duplikat! Pastikan API Key Cadangan berasal dari akun atau project Google AI Studio yang BERBEDA agar kuota tidak langsung habis bersamaan.');
+    }
     state.mode = draftMode;
     state.sfx = $('checkSfx').checked;
     state.numbered = !state.sfx && $('checkNumbered').checked;
@@ -1231,6 +1281,8 @@
     localStorage.setItem('xueyzhu_apikey_v2', state.apiKey);
     localStorage.setItem('xueyzhu_apikey_backup1', state.apiKeyBackup1);
     localStorage.setItem('xueyzhu_apikey_backup2', state.apiKeyBackup2);
+    localStorage.setItem('xueyzhu_openrouter_key', state.openRouterKey);
+    localStorage.setItem('xueyzhu_openrouter_model', state.openRouterModel);
     localStorage.setItem('xueyzhu_mode', state.mode);
     localStorage.setItem('xueyzhu_sfx_v3', String(state.sfx));
     localStorage.setItem('xueyzhu_numbered_v1', String(state.numbered));
@@ -1487,16 +1539,16 @@
           return;
         }
 
-        const maxWidth = 820;
+        const maxWidth = 768;
         const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
         const targetW = Math.max(1, Math.round(img.width * scale));
         const targetH = Math.max(1, Math.round(img.height * scale));
 
-        // Mode Hemat Kuota: potong lebih panjang (6500px) agar jumlah request API jauh lebih sedikit
-        const maxSliceH = 6500;
+        // Mode Super Hemat Kuota: potong hingga 12000px agar 1 chapter/gambar panjang cuma pakai 1-2 request
+        const maxSliceH = 12000;
         const overlap = 80;
 
-        if (targetH <= maxSliceH + 500) {
+        if (targetH <= maxSliceH + 1000) {
           const canvas = document.createElement('canvas');
           canvas.width = targetW;
           canvas.height = targetH;
@@ -1676,7 +1728,146 @@ ATURAN MUTLAK (ANTI-HALUSINASI):
     }
   }
 
+  async function callOpenRouterOnce(modelName, base64Data, outerSignal) {
+    const activeKey = (state.openRouterKey || '').trim();
+    if (!activeKey) throw new Error('API Key OpenRouter belum diisi.');
+
+    const url = 'https://openrouter.ai/api/v1/chat/completions';
+    const bodyPayload = {
+      model: modelName,
+      temperature: 0.0,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: buildPrompt() },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:image/jpeg;base64,${base64Data}`
+              }
+            }
+          ]
+        }
+      ]
+    };
+
+    const timeoutController = new AbortController();
+    let timedOut = false;
+    const onOuterAbort = () => timeoutController.abort();
+    if (outerSignal) {
+      if (outerSignal.aborted) throw new Error('Dibatalkan');
+      outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      timeoutController.abort();
+    }, 35000);
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${activeKey}`,
+          'HTTP-Referer': window.location.origin || 'https://xueyzhuocr.local',
+          'X-Title': 'XueyzhuOCR'
+        },
+        signal: timeoutController.signal,
+        body: JSON.stringify(bodyPayload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+
+      const finishReason = data?.choices?.[0]?.finish_reason || '';
+      const content = data?.choices?.[0]?.message?.content;
+      const text = typeof content === 'string'
+        ? content
+        : (Array.isArray(content) ? content.map(p => p.text || '').join('') : '');
+      if (finishReason === 'content_filter' || /i cannot fulfill|i can'?t fulfill|i cannot assist|i'?m sorry, but i cannot|cannot process this image|unable to process this image|violates/i.test(text)) {
+        const refErr = new Error(`Gambar ditolak oleh filter OpenRouter (${modelName})`);
+        refErr.isRejected = true;
+        throw refErr;
+      }
+      return cleanOcrOutput(text);
+    } catch (err) {
+      if (timedOut) {
+        const timeoutErr = new Error(`Koneksi ke OpenRouter (${modelName}) terlalu lama (timeout 35 detik)`);
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+    }
+  }
+
   async function processSingleSlice(base64Data, signal) {
+    let lastError = null;
+    const hasOpenRouter = Boolean(state.openRouterKey && state.openRouterKey.trim());
+
+    // 1. Jika OpenRouter diisi, coba OpenRouter dulu.
+    //    Jika gambar ditolak / ke-skip / error / limit, otomatis pindah ke Gemini.
+    if (hasOpenRouter) {
+      const orFallbackPool = [
+        state.openRouterModel,
+        'qwen/qwen2.5-vl-72b-instruct:free',
+        'meta-llama/llama-3.2-11b-vision-instruct:free',
+        'google/gemini-2.5-flash',
+        'google/gemini-2.0-flash-001',
+        'openai/gpt-4o-mini'
+      ].filter(Boolean);
+      const orCandidates = Array.from(new Set(orFallbackPool));
+
+      for (const orModel of orCandidates) {
+        const orComboId = `openrouter:${orModel}`;
+        if (state.quotaExceededModels && state.quotaExceededModels.has(orComboId)) continue;
+        if (signal.aborted) throw new Error('Dibatalkan');
+        try {
+          $('lpDetailText').textContent = `Memproses via OpenRouter (${orModel})...`;
+          const orResult = await callOpenRouterOnce(orModel, base64Data, signal);
+          if (!orResult || !orResult.trim()) {
+            // Jika hasil kosong/ke-skip, langsung pindahkan ke Gemini agar tidak terlewat
+            $('lpDetailText').textContent = `Potongan ke-skip di OpenRouter (${orModel}), memindahkan ke Gemini...`;
+            await sleep(200);
+            break;
+          }
+          return orResult;
+        } catch (orErr) {
+          if (signal.aborted) throw new Error('Dibatalkan');
+          lastError = orErr;
+          const orMsg = String(orErr.message || '');
+          const isRejected = orErr.isRejected || /content_filter|moderat|policy|safety|nsfw|refus|ditolak|cannot/i.test(orMsg);
+          if (isRejected) {
+            $('lpDetailText').textContent = `Gambar ditolak OpenRouter (${orModel}), memindahkan ke Gemini...`;
+            await sleep(200);
+            break;
+          }
+          if (orErr.status === 401 || orErr.status === 403 || /invalid api key|unauthorized/i.test(orMsg)) {
+            $('lpDetailText').textContent = `API Key OpenRouter tidak valid, memindahkan ke Gemini...`;
+            break;
+          }
+          if (orErr.status === 429 || orErr.status === 402 || /insufficient|credit|rate limit|quota/i.test(orMsg)) {
+            state.quotaExceededModels.add(orComboId);
+            $('lpDetailText').textContent = `OpenRouter (${orModel}) limit, memindahkan ke Gemini...`;
+            await sleep(200);
+            break;
+          }
+          $('lpDetailText').textContent = `OpenRouter (${orModel}) gagal, memindahkan ke Gemini...`;
+          await sleep(200);
+          break;
+        }
+      }
+    }
+
+    // 2. Proses via Gemini: Utama -> jika limit/habis/ditolak pindah ke Cadangan 1 -> Cadangan 2
     const apiKeys = [
       { label: 'Utama', key: state.apiKey.trim() },
       { label: 'Cadangan 1', key: state.apiKeyBackup1.trim() },
@@ -1688,11 +1879,11 @@ ATURAN MUTLAK (ANTI-HALUSINASI):
       state.model,
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
-      'gemini-3.6-flash'
+      'gemini-3.6-flash',
+      'gemini-4-hydrogen'
     ].filter(Boolean);
     const candidates = Array.from(new Set(fallbackPool));
 
-    let lastError = null;
     for (let kIdx = 0; kIdx < apiKeys.length; kIdx++) {
       const currentKeyObj = apiKeys[kIdx];
       for (const modelName of candidates) {
@@ -1722,7 +1913,6 @@ ATURAN MUTLAK (ANTI-HALUSINASI):
             if (isInvalidKey) {
               $('lpDetailText').textContent = `API Key (${currentKeyObj.label}) tidak valid / ditolak, pindah ke cadangan...`;
               await sleep(200);
-              // Tandai semua model untuk key ini agar langsung lompat ke API key berikutnya
               for (const m of candidates) {
                 state.quotaExceededModels.add(`${kIdx}:${m}`);
               }
@@ -1736,7 +1926,7 @@ ATURAN MUTLAK (ANTI-HALUSINASI):
             }
             if (isDailyQuota) {
               state.quotaExceededModels.add(comboId);
-              $('lpDetailText').textContent = `Kuota harian ${modelName} (${currentKeyObj.label}) habis, pindah otomatis...`;
+              $('lpDetailText').textContent = `Kuota harian ${modelName} (${currentKeyObj.label}) habis, pindah ke cadangan...`;
               await sleep(200);
               break;
             }
@@ -1756,20 +1946,20 @@ ATURAN MUTLAK (ANTI-HALUSINASI):
                 await sleep(1800);
                 continue;
               }
-              $('lpDetailText').textContent = `Batas permintaan ${modelName} (${currentKeyObj.label}) tercapai, pindah otomatis...`;
+              $('lpDetailText').textContent = `Batas permintaan ${modelName} (${currentKeyObj.label}) tercapai, pindah ke cadangan...`;
               break;
             }
             break;
           }
         }
-        // Jika key ini sudah ditandai tidak valid, langsung lanjut ke API key cadangan berikutnya
         if (state.quotaExceededModels.has(`${kIdx}:${modelName}`) && lastError && /api key not valid|invalid api key|permission_denied|unauthenticated/i.test(String(lastError.message || ''))) {
           break;
         }
       }
     }
+
     if (state.timedOutModels) state.timedOutModels.clear();
-    const detail = lastError && lastError.message ? lastError.message : 'Tidak ada respons dari server Gemini.';
+    const detail = lastError && lastError.message ? lastError.message : 'Tidak ada respons dari server OpenRouter/Gemini.';
     if (/per day|perday|daily quota|requests per day/i.test(detail)) {
       const retryMatch = detail.match(/retry in\s+([0-9hms.]+)/i);
       const retryHint = retryMatch ? ` (coba lagi dalam ${retryMatch[1]})` : '';
@@ -1798,7 +1988,7 @@ ATURAN MUTLAK (ANTI-HALUSINASI):
   }
 
   $('btnProcess').addEventListener('click', async () => {
-    if (!state.apiKey.trim() && !state.apiKeyBackup1.trim() && !state.apiKeyBackup2.trim()) {
+    if (!state.apiKey.trim() && !state.apiKeyBackup1.trim() && !state.apiKeyBackup2.trim() && !state.openRouterKey.trim()) {
       showStatus('Api key belum di isi. isi api key untuk menggunakan fitur OCR', 'error');
       return;
     }
